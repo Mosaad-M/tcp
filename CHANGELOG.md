@@ -2,6 +2,19 @@
 
 Release history for tcp. The README describes the current behaviour.
 
+## 2.2.2
+
+Fixes a bug present since 2.2.0.
+
+- `recv_bytes(max_bytes)` with `max_bytes` above 4096 returned the first 8 bytes of a short
+  read as zeros. When fewer than a quarter of `max_bytes` arrived, it returns a right-sized
+  copy, and the copy read the original list after Mojo had already freed it: `memcpy` took
+  `Int(out.unsafe_ptr())`, which does not keep `out` alive, so `out` was destroyed at its
+  last use, before the copy ran, and the allocator overwrote its first 8 bytes. The tests
+  only checked the length. Reads of 4096 bytes or fewer, `recv_bytes_exact` and `recv_all`
+  were not affected. Callers that read with a larger `max_bytes` (for example 64 KiB over a
+  network) should upgrade.
+
 ## 2.2.1
 
 No API change.

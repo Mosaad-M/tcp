@@ -22,6 +22,7 @@ comptime SILENT = 19103
 comptime SLOW = 19104
 comptime ECHO6 = 19105
 comptime GREET = 19106
+comptime GREET_TEXT = "hello"
 comptime SOURCE = 19107
 comptime REQRESP = 19108
 comptime REFUSED = 19199
@@ -437,12 +438,29 @@ def test_recv_bytes_exact_huge_n() raises:
     _expect_error(err, "closed after 5 of", "recv_bytes_exact(1 TiB) from a 5-byte peer")
 
 
+def test_recv_bytes_small_read_into_large_buffer_is_intact() raises:
+    # A short read into a big buffer (max_bytes > 4096) is returned as a
+    # right-sized copy. 2.2.0 and 2.2.1 zeroed its first 8 bytes: the copy read the
+    # source list after it had been freed.
+    var s = TcpSocket()
+    s.connect("127.0.0.1", GREET)
+    var got = s.recv_bytes(65536)
+    if len(got) != 5:
+        raise Error("recv_bytes(65536) returned " + String(len(got)) + " bytes, want 5")
+    var text = String(unsafe_from_utf8=got^)
+    if text != GREET_TEXT:
+        raise Error("recv_bytes(65536) returned '" + text + "', want '" + GREET_TEXT + "'")
+
+
 def test_recv_bytes_huge_max() raises:
     var s = TcpSocket()
     s.connect("127.0.0.1", GREET)
     var got = s.recv_bytes(1 << 40)
     if len(got) == 0 or len(got) > 5:
         raise Error("recv_bytes(1 TiB) returned " + String(len(got)) + " bytes")
+    var text = String(unsafe_from_utf8=got^)
+    if not GREET_TEXT.startswith(text):
+        raise Error("recv_bytes(1 TiB) returned '" + text + "'")
 
 
 def test_connect_deadline_total() raises:
@@ -768,6 +786,7 @@ def main() raises:
     run_test[test_recv_all_reserves_from_4_mib]("recv_all: reserves from 4 MiB, not before", passed, failed)
     run_test[test_recv_bytes_exact_large_correct]("recv_bytes_exact: 8 MiB arrives intact", passed, failed)
     run_test[test_recv_bytes_exact_huge_n]("recv_bytes_exact(1 TiB) does not reserve or EINVAL", passed, failed)
+    run_test[test_recv_bytes_small_read_into_large_buffer_is_intact]("recv_bytes: a short read into a large buffer keeps its bytes", passed, failed)
     run_test[test_recv_bytes_huge_max]("recv_bytes(1 TiB) returns what is available", passed, failed)
     run_test[test_connect_deadline_total]("timeout bounds the whole connect (8 addresses)", passed, failed)
     run_test[test_fallback_gets_time_under_one_second]("sub-second timeout still reaches the next address", passed, failed)
