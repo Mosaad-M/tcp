@@ -816,8 +816,11 @@ struct TcpSocket(Movable):
         var got = self._recv_append(out, cap)
         if cap > 4096 and got <= cap // 4:
             # Small read into a large buffer: return a right-sized copy
-            var small = List[UInt8](unsafe_uninit_length=got)
-            _ = external_call["memcpy", Int](Int(small.unsafe_ptr()), Int(out.unsafe_ptr()), got)
+            # extend reads `out` through a Span, which keeps it alive for the copy. A
+            # memcpy of Int(out.unsafe_ptr()) does not: `out` is destroyed right after
+            # that conversion (its last use) and the copy reads freed memory.
+            var small = List[UInt8](capacity=got)
+            small.extend(Span(out)[0:got])
             return small^
         return out^
 
