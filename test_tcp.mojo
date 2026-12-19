@@ -41,7 +41,7 @@ def _sleep_ms(ms: Int):
 def _expect_error(err: String, needle: String, what: String) raises:
     if err == "":
         raise Error(what + ": no error raised")
-    if err.find(needle) < 0:
+    if not (needle in err):
         raise Error(what + ": expected '" + needle + "' in: " + err)
 
 
@@ -205,7 +205,7 @@ def test_dns_error_reason() raises:
     except e:
         err = String(e)
     _expect_error(err, "cannot resolve no-such-host-for-tcp-tests.invalid", "DNS failure")
-    if err.find("error 8)") >= 0:
+    if "error 8)" in err:
         raise Error("bare getaddrinfo code: " + err)
 
 

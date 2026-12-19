@@ -22,7 +22,7 @@ comptime REFUSED = 19199
 def _expect_error(err: String, needle: String, what: String) raises:
     if err == "":
         raise Error(what + ": no error raised")
-    if err.find(needle) < 0:
+    if not (needle in err):
         raise Error(what + ": expected '" + needle + "' in: " + err)
 
 
